@@ -12,7 +12,7 @@ import { Provider } from "../provider/provider"
 import { type Tool as AITool, tool, jsonSchema, type ToolCallOptions } from "ai"
 import { SessionCompaction } from "./compaction"
 import { Instance } from "../project/instance"
-import { Bus } from "../bus"
+import { Bus, HookEvent } from "../bus"
 import { ProviderTransform } from "../provider/transform"
 import { SystemPrompt } from "./system"
 import { Plugin } from "../plugin"
@@ -360,6 +360,13 @@ export namespace SessionPrompt {
             },
           },
         })) as MessageV2.ToolPart
+
+        // =================================================================
+        //                      EMIT PRE-TOOL-USE HOOK
+        // =================================================================
+        Bus.publish(HookEvent.PreToolUse, { toolCall: part, sessionID })
+        // =================================================================
+
         const taskArgs = {
           prompt: task.prompt,
           description: task.description,
@@ -420,7 +427,7 @@ export namespace SessionPrompt {
         assistantMessage.time.completed = Date.now()
         await Session.updateMessage(assistantMessage)
         if (result && part.state.status === "running") {
-          await Session.updatePart({
+          const updatedPart = (await Session.updatePart({
             ...part,
             state: {
               status: "completed",
@@ -428,16 +435,23 @@ export namespace SessionPrompt {
               title: result.title,
               metadata: result.metadata,
               output: result.output,
-              attachments: result.attachments,
               time: {
-                ...part.state.time,
+                start: part.state.time.start,
                 end: Date.now(),
               },
+              attachments: result.attachments,
             },
-          } satisfies MessageV2.ToolPart)
+          })) as MessageV2.ToolPart
+
+          // =================================================================
+          //                      EMIT POST-TOOL-USE HOOK (SUCCESS)
+          // =================================================================
+          Bus.publish(HookEvent.PostToolUse, { toolCall: updatedPart, sessionID })
+          // =================================================================
         }
+
         if (!result) {
-          await Session.updatePart({
+          const errorPart = (await Session.updatePart({
             ...part,
             state: {
               status: "error",
@@ -449,7 +463,13 @@ export namespace SessionPrompt {
               metadata: part.metadata,
               input: part.state.input,
             },
-          } satisfies MessageV2.ToolPart)
+          } satisfies MessageV2.ToolPart)) as MessageV2.ToolPart
+
+          // =================================================================
+          //                      EMIT POST-TOOL-USE HOOK (ERROR)
+          // =================================================================
+          Bus.publish(HookEvent.PostToolUse, { toolCall: errorPart, sessionID })
+          // =================================================================
         }
 
         // Add synthetic user message to prevent certain reasoning models from erroring

@@ -5,7 +5,7 @@ import { Session } from "."
 import { Agent } from "@/agent/agent"
 import { Snapshot } from "@/snapshot"
 import { SessionSummary } from "./summary"
-import { Bus } from "@/bus"
+import { Bus, HookEvent } from "@/bus"
 import { SessionRetry } from "./retry"
 import { SessionStatus } from "./status"
 import { Plugin } from "@/plugin"
@@ -126,7 +126,7 @@ export namespace SessionProcessor {
                 case "tool-call": {
                   const match = toolcalls[value.toolCallId]
                   if (match) {
-                    const part = await Session.updatePart({
+                    const part = (await Session.updatePart({
                       ...match,
                       tool: value.toolName,
                       state: {
@@ -137,8 +137,8 @@ export namespace SessionProcessor {
                         },
                       },
                       metadata: value.providerMetadata,
-                    })
-                    toolcalls[value.toolCallId] = part as MessageV2.ToolPart
+                    })) as MessageV2.ToolPart
+                    toolcalls[value.toolCallId] = part
 
                     const parts = await MessageV2.parts(input.assistantMessage.id)
                     const lastThree = parts.slice(-DOOM_LOOP_THRESHOLD)
@@ -394,6 +394,14 @@ export namespace SessionProcessor {
           }
           input.assistantMessage.time.completed = Date.now()
           await Session.updateMessage(input.assistantMessage)
+
+          // =================================================================
+          //                      EMIT SESSION STOP HOOK
+          // =================================================================
+          const session = await Session.get(input.sessionID)
+          Bus.publish(HookEvent.SessionStop, { session })
+          // =================================================================
+
           if (needsCompaction) return "compact"
           if (blocked) return "stop"
           if (input.assistantMessage.error) return "stop"

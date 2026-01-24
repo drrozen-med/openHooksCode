@@ -1,0 +1,33 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "hooks": {
+    "SessionStart": [
+      {
+        "name": "test-session-start",
+        "path": "/Users/urirozen_m4/.opencode/hooks/test-hook.js",
+        "enabled": true
+      }
+    ],
+    "PreToolUse": [
+      {
+        "name": "test-pre-tool-use",
+        "path": "/Users/urirozen_m4/.opencode/hooks/test-hook.js",
+        "enabled": true
+      }
+    ],
+    "PostToolUse": [
+      {
+        "name": "test-post-tool-use",
+        "path": "/Users/urirozen_m4/.opencode/hooks/test-hook.js",
+        "enabled": true
+      }
+    ],
+    "SessionStop": [
+      {
+        "name": "test-session-stop",
+        "path": "/Users/urirozen_m4/.opencode/hooks/test-hook.js",
+        "enabled": true
+      }
+    ]
+  }
+}

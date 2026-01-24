@@ -807,6 +807,38 @@ export namespace Config {
   })
   export type Layout = z.infer<typeof Layout>
 
+  // =================================================================
+  //                      NATIVE HOOK CONFIGURATION
+  // =================================================================
+  export const HookConfig = z.object({
+    name: z.string().describe("Unique identifier for the hook"),
+    path: z.string().describe("Path to the hook script (relative or absolute)"),
+    enabled: z.boolean().default(true).describe("Whether the hook is enabled"),
+    timeout: z.number().int().positive().optional().default(5000).describe("Hook execution timeout in ms"),
+    args: z.record(z.string(), z.any()).optional().describe("Custom arguments passed to the hook"),
+  }).strict().meta({
+    ref: "HookConfig",
+  })
+  export type HookConfig = z.infer<typeof HookConfig>
+
+  export const Hooks = z.object({
+    SessionStart: z.array(HookConfig).optional(),
+    SessionStop: z.array(HookConfig).optional(),
+    PreToolUse: z.array(HookConfig).optional(),
+    PostToolUse: z.array(HookConfig).optional(),
+    UserPromptSubmit: z.array(HookConfig).optional(),
+    Stop: z.array(HookConfig).optional(),
+    PermissionRequest: z.array(HookConfig).optional(),
+    PostToolUseFailure: z.array(HookConfig).optional(),
+    SubagentStart: z.array(HookConfig).optional(),
+    SubagentStop: z.array(HookConfig).optional(),
+    PreCompact: z.array(HookConfig).optional(),
+    Notification: z.array(HookConfig).optional(),
+  }).strict().meta({
+    ref: "HooksConfig",
+  })
+  export type Hooks = z.infer<typeof Hooks>
+
   export const Provider = ModelsDev.Provider.partial()
     .extend({
       whitelist: z.array(z.string()).optional(),
@@ -1010,6 +1042,7 @@ export namespace Config {
       instructions: z.array(z.string()).optional().describe("Additional instruction files or patterns to include"),
       layout: Layout.optional().describe("@deprecated Always uses stretch layout."),
       permission: Permission.optional(),
+      hooks: Hooks.optional().describe("Native hook configurations for lifecycle events"),
       tools: z.record(z.string(), z.boolean()).optional(),
       enterprise: z
         .object({

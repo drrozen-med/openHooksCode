@@ -1,7 +1,8 @@
 import z from "zod"
 import { Log } from "../util/log"
 import { Instance } from "../project/instance"
-import { BusEvent } from "./bus-event"
+import { BusEvent, HookEvent } from "./bus-event"
+export { BusEvent, HookEvent }
 import { GlobalBus } from "./global"
 
 export namespace Bus {
@@ -87,7 +88,6 @@ export namespace Bus {
   }
 
   function raw(type: string, callback: (event: any) => void) {
-    log.info("subscribing", { type })
     const subscriptions = state().subscriptions
     let match = subscriptions.get(type) ?? []
     match.push(callback)

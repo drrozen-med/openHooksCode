@@ -1,6 +1,6 @@
 import { Slug } from "@opencode-ai/util/slug"
 import path from "path"
-import { BusEvent } from "@/bus/bus-event"
+import { BusEvent, HookEvent } from "@/bus/bus-event"
 import { Bus } from "@/bus"
 import { Decimal } from "decimal.js"
 import z from "zod"
@@ -215,6 +215,13 @@ export namespace Session {
     Bus.publish(Event.Created, {
       info: result,
     })
+
+    // =================================================================
+    //                      EMIT SESSION START HOOK
+    // =================================================================
+    Bus.publish(HookEvent.SessionStart, { session: result })
+    // =================================================================
+
     const cfg = await Config.get()
     if (!result.parentID && (Flag.OPENCODE_AUTO_SHARE || cfg.share === "auto"))
       share(result.id)
@@ -406,6 +413,26 @@ export namespace Session {
       part,
       delta,
     })
+
+    // =================================================================
+    //                      NATIVE HOOK EMISSION
+    // =================================================================
+    // Only emit hooks for tool parts based on their lifecycle state.
+    if (part.type === "tool" && !delta) {
+      if (part.state.status === "running") {
+        Bus.publish(HookEvent.PreToolUse, { 
+          toolCall: part as MessageV2.ToolPart, 
+          sessionID: part.sessionID 
+        })
+      } else if (part.state.status === "completed" || part.state.status === "error") {
+        Bus.publish(HookEvent.PostToolUse, { 
+          toolCall: part as MessageV2.ToolPart, 
+          sessionID: part.sessionID 
+        })
+      }
+    }
+    // =================================================================
+
     return part
   })
 
